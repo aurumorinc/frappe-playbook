@@ -143,23 +143,11 @@ required_apps = ["frappe_controller", "frappe_action"]
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"frappe_playbook.tasks.all"
-# 	],
-# 	"daily": [
-# 		"frappe_playbook.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"frappe_playbook.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"frappe_playbook.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"frappe_playbook.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	"daily": [
+		"frappe_playbook.playbook.doctype.playbook_event.playbook_event.cleanup_old_playbook_events"
+	],
+}
 
 # Testing
 # -------
@@ -278,11 +266,4 @@ doc_events = {
     }
 }
 
-controller_events = {
-    "Playbook Execution": [
-        {
-            "method": "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.run",
-            "rate_limit_per_minute": 50
-        }
-    ]
-}
+
