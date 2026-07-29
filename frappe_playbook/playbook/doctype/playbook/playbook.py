@@ -1,6 +1,5 @@
 import frappe
 from frappe.model.document import Document
-from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import queue_trigger_execution
 from frappe_controller.utils.background_jobs import enqueue
 
 class Playbook(Document):
@@ -88,7 +87,8 @@ def create_playbook_event(doc, method):
         "Playbook",
         filters={
             "document_type": doc.doctype,
-            "doc_event": method
+            "doc_event": method,
+            "enabled": 1
         },
         fields=["name"]
     )

@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 from unittest.mock import patch, MagicMock
-from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import run
+from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import enqueue_trigger_execution
 
 class TestPlaybookExecution(IntegrationTestCase):
     @classmethod
@@ -28,13 +28,11 @@ class TestPlaybookExecution(IntegrationTestCase):
             "status": "Enabled",
             "enabled": 1
         }).insert(ignore_permissions=True)
-        # Ensure provider is empty so n8n hooks ignore it
         playbook.db_set("provider", "")
         todo = frappe.get_doc({"doctype": "ToDo", "description": "test"}).insert()
 
         execution = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
@@ -48,7 +46,7 @@ class TestPlaybookExecution(IntegrationTestCase):
     def test_invalid_status_transition(self):
         playbook = frappe.get_doc({
             "doctype": "Playbook",
-            "playbook_name": "Test Playbook",
+            "playbook_name": "Test Playbook Invalid",
             "document_type": "ToDo",
             "doc_event": "after_insert",
             "provider": "",
@@ -57,10 +55,9 @@ class TestPlaybookExecution(IntegrationTestCase):
         }).insert(ignore_permissions=True)
         playbook.db_set("provider", "")
         todo = frappe.get_doc({"doctype": "ToDo", "description": "test"}).insert()
-        
+
         execution = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
@@ -72,34 +69,35 @@ class TestPlaybookExecution(IntegrationTestCase):
             execution.save()
         self.assertIn("Invalid status transition", str(context.exception))
 
-    def test_native_execution_idempotency(self):
-        execution_name = "test-idempotency-key"
-        
+    @patch("frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.enqueue")
+    def test_enqueue_trigger_execution_n8n(self, mock_enqueue):
         playbook = frappe.get_doc({
             "doctype": "Playbook",
-            "playbook_name": f"Test Idempotency Playbook {frappe.generate_hash()}",
+            "playbook_name": f"Test Enqueue Playbook {frappe.generate_hash()}",
             "document_type": "ToDo",
             "doc_event": "after_insert",
+            "provider": "n8n",
             "status": "Enabled",
             "enabled": 1
         }).insert(ignore_links=True)
 
-        todo = frappe.get_doc({
-            "doctype": "ToDo",
-            "description": "Test Idempotency"
-        }).insert()
+        todo = frappe.get_doc({"doctype": "ToDo", "description": "Test Enqueue"}).insert()
 
-        # First run
-        run(playbook.name, "ToDo", todo.name, {}, execution_name)
-        
-        executions = frappe.get_all("Playbook Execution", filters={"name": execution_name})
-        self.assertEqual(len(executions), 1)
-        
-        # Second run with same key
-        run(playbook.name, "ToDo", todo.name, {}, execution_name)
-        
-        executions_after = frappe.get_all("Playbook Execution", filters={"name": execution_name})
-        self.assertEqual(len(executions_after), 1)
+        execution = frappe.get_doc({
+            "doctype": "Playbook Execution",
+            "playbook": playbook.name,
+            "reference_doctype": "ToDo",
+            "reference_name": todo.name,
+            "status": "queued"
+        }).insert(ignore_permissions=True, ignore_links=True)
+
+        enqueue_trigger_execution(execution.name)
+
+        mock_enqueue.assert_called_with(
+            "frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.trigger_execution",
+            execution_name=execution.name,
+            queue="high"
+        )
 
     def test_cancel_and_delete_execution(self):
         playbook = frappe.get_doc({
@@ -118,21 +116,17 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execution = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-cancel-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
             "status": "running"
         }).insert(ignore_permissions=True, ignore_links=True)
 
-        # Call cancel on execution doc
         self.assertTrue(execution.cancel())
         self.assertEqual(execution.status, "canceled")
 
-        # Idempotency check: cancelling again returns False
         self.assertFalse(execution.cancel())
 
-        # Calling delete should remove the document
         execution.delete()
         self.assertFalse(frappe.db.exists("Playbook Execution", execution.name))
 
@@ -161,7 +155,6 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execution = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-cascade-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "playbook_event": event.name,
             "reference_doctype": "ToDo",
@@ -169,7 +162,6 @@ class TestPlaybookExecution(IntegrationTestCase):
             "status": "running"
         }).insert(ignore_permissions=True, ignore_links=True)
 
-        # Deleting Playbook should cascade delete the Playbook Event and Playbook Execution
         frappe.delete_doc("Playbook", playbook.name, ignore_permissions=True)
 
         self.assertFalse(frappe.db.exists("Playbook", playbook.name))
@@ -201,7 +193,6 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execution = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-event-cascade-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "playbook_event": event.name,
             "reference_doctype": "ToDo",
@@ -209,7 +200,6 @@ class TestPlaybookExecution(IntegrationTestCase):
             "status": "running"
         }).insert(ignore_permissions=True, ignore_links=True)
 
-        # Deleting Playbook Event should cascade delete Playbook Execution
         frappe.delete_doc("Playbook Event", event.name, ignore_permissions=True)
 
         self.assertFalse(frappe.db.exists("Playbook Event", event.name))
@@ -232,7 +222,6 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execution1 = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-bulk1-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
@@ -241,7 +230,6 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execution2 = frappe.get_doc({
             "doctype": "Playbook Execution",
-            "name": f"test-bulk2-{frappe.generate_hash(length=8)}",
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
@@ -250,7 +238,6 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import cancel_bulk, delete_bulk
 
-        # Cancel bulk for this specific playbook
         cancel_bulk({"playbook": playbook.name})
 
         doc1 = frappe.get_doc("Playbook Execution", execution1.name)
@@ -259,7 +246,6 @@ class TestPlaybookExecution(IntegrationTestCase):
         self.assertEqual(doc1.status, "canceled")
         self.assertEqual(doc2.status, "canceled")
 
-        # Delete bulk
         delete_bulk({"playbook": playbook.name})
 
         self.assertFalse(frappe.db.exists("Playbook Execution", execution1.name))
