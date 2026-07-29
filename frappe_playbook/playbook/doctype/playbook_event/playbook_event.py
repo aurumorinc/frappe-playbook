@@ -1,10 +1,10 @@
 import frappe
 from frappe.model.document import Document
-from frappe_controller.utils.background_jobs import enqueue
+from frappe.utils import add_days, now_datetime
 
 class PlaybookEvent(Document):
     def after_insert(self):
-        enqueue("frappe_playbook.playbook.doctype.playbook_event.playbook_event.queue_trigger_execution", event_name=self.name, as_child=False)
+        create_playbook_executions(self.name)
 
     def on_trash(self):
         executions = frappe.get_all("Playbook Execution", filters={"playbook_event": self.name}, fields=["name"])
@@ -15,7 +15,7 @@ class PlaybookEvent(Document):
             except Exception as e:
                 frappe.log_error(f"Error deleting cascade execution {ex.name} from event {self.name}: {str(e)}", "Playbook Event Cascade Delete Error")
 
-def queue_trigger_execution(event_name):
+def create_playbook_executions(event_name):
     if not frappe.db.exists("Playbook Event", event_name):
         return
         
@@ -30,19 +30,10 @@ def queue_trigger_execution(event_name):
     if event_doc.playbook:
         if frappe.db.exists("Playbook", event_doc.playbook):
             pb_doc = frappe.get_doc("Playbook", event_doc.playbook)
-            if not pb_doc.enabled:
-                from frappe_controller.utils.controller import wait_for_event
-                wait_for_event(
-                    event_key=f"doc:Playbook:on_update:{pb_doc.name}",
-                    condition="argument.get('enabled') == 1"
-                )
-                pb_doc.reload()
-                
-            if pb_doc.enabled:
-                playbooks.append(frappe._dict(name=event_doc.playbook))
+            playbooks.append(pb_doc)
     else:
         # Fallback for events without a pre-linked playbook (only get active ones)
-        playbooks = frappe.get_all(
+        active_playbooks = frappe.get_all(
             "Playbook",
             filters={
                 "document_type": doc.doctype,
@@ -50,21 +41,35 @@ def queue_trigger_execution(event_name):
                 "enabled": 1
             }
         )
+        for pb in active_playbooks:
+            playbooks.append(frappe.get_doc("Playbook", pb.name))
     
-    from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import queue_trigger_execution as native_queue_trigger_execution
-    
-    for pb in playbooks:
-        playbook_doc = frappe.get_doc("Playbook", pb.name)
+    for playbook_doc in playbooks:
         if playbook_doc.meets_condition(doc):
             payload = doc.as_dict(convert_dates_to_str=True)
-            execution_name = frappe.generate_hash(length=10)
-            
-            native_queue_trigger_execution(
-                playbook_doc,
-                doc.doctype,
-                doc.name,
-                payload,
-                execution_name,
-                as_child=False,
-                playbook_event=event_doc.name
-            )
+            execution_doc = frappe.get_doc({
+                "doctype": "Playbook Execution",
+                "playbook": playbook_doc.name,
+                "playbook_event": event_doc.name,
+                "reference_doctype": doc.doctype,
+                "reference_name": doc.name,
+                "status": "queued",
+                "execution_data": frappe.as_json(payload)
+            })
+            execution_doc.insert(ignore_permissions=True)
+            if not frappe.flags.in_test:
+                frappe.db.commit()
+
+def cleanup_old_playbook_events():
+    threshold = add_days(now_datetime(), -30)
+    events = frappe.get_all(
+        "Playbook Event",
+        filters={"creation": ("<", threshold)},
+        fields=["name"]
+    )
+    for event in events:
+        try:
+            frappe.delete_doc("Playbook Event", event.name, ignore_permissions=True)
+        except Exception as e:
+            frappe.log_error(f"Error cleaning up old playbook event {event.name}: {str(e)}", "Playbook Event Cleanup Error")
+
