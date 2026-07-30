@@ -94,7 +94,7 @@ class TestPlaybookExecution(IntegrationTestCase):
         enqueue_trigger_execution(execution.name)
 
         mock_enqueue.assert_called_with(
-            "frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.trigger_execution",
+            "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
             execution_name=execution.name,
             queue="high"
         )
@@ -250,3 +250,36 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         self.assertFalse(frappe.db.exists("Playbook Execution", execution1.name))
         self.assertFalse(frappe.db.exists("Playbook Execution", execution2.name))
+
+    def test_enqueue_trigger_executions_patch(self):
+        playbook = frappe.get_doc({
+            "doctype": "Playbook",
+            "playbook_name": f"Test Patch Playbook {frappe.generate_hash()}",
+            "document_type": "ToDo",
+            "doc_event": "after_insert",
+            "status": "Enabled",
+            "enabled": 1
+        }).insert(ignore_links=True)
+
+        todo = frappe.get_doc({"doctype": "ToDo", "description": "Test Patch"}).insert()
+
+        execution = frappe.get_doc({
+            "doctype": "Playbook Execution",
+            "playbook": playbook.name,
+            "reference_doctype": "ToDo",
+            "reference_name": todo.name,
+            "status": "queued"
+        }).insert(ignore_permissions=True, ignore_links=True)
+
+        from frappe_playbook.patches.enqueue_trigger_executions import execute
+        execute()
+
+        jobs = frappe.get_all("FS Job", filters={"status": "queued"}, fields=["arguments"])
+        found = False
+        for job in jobs:
+            if job.arguments and execution.name in job.arguments:
+                found = True
+                break
+        self.assertTrue(found)
+
+        execute()
