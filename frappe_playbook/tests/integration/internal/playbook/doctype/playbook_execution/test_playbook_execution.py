@@ -283,3 +283,60 @@ class TestPlaybookExecution(IntegrationTestCase):
         self.assertTrue(found)
 
         execute()
+
+    @patch("frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.enqueue")
+    def test_replay_resets_status_to_queued(self, mock_enqueue):
+        playbook = frappe.get_doc({
+            "doctype": "Playbook",
+            "playbook_name": f"Test Replay PB {frappe.generate_hash()}",
+            "document_type": "ToDo",
+            "doc_event": "after_insert",
+            "status": "Enabled",
+            "enabled": 1
+        }).insert(ignore_links=True)
+
+        todo = frappe.get_doc({"doctype": "ToDo", "description": "Test Replay"}).insert()
+
+        execution = frappe.get_doc({
+            "doctype": "Playbook Execution",
+            "playbook": playbook.name,
+            "reference_doctype": "ToDo",
+            "reference_name": todo.name,
+            "status": "failed"
+        }).insert(ignore_permissions=True, ignore_links=True)
+
+        from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import replay
+        replay(execution.name)
+
+        execution.reload()
+        self.assertEqual(execution.status, "queued")
+        mock_enqueue.assert_called_with(
+            "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
+            execution_name=execution.name,
+            queue="high"
+        )
+
+    def test_replay_disallowed_on_active_execution(self):
+        playbook = frappe.get_doc({
+            "doctype": "Playbook",
+            "playbook_name": f"Test Replay Active PB {frappe.generate_hash()}",
+            "document_type": "ToDo",
+            "doc_event": "after_insert",
+            "status": "Enabled",
+            "enabled": 1
+        }).insert(ignore_links=True)
+
+        todo = frappe.get_doc({"doctype": "ToDo", "description": "Test Replay Active"}).insert()
+
+        execution = frappe.get_doc({
+            "doctype": "Playbook Execution",
+            "playbook": playbook.name,
+            "reference_doctype": "ToDo",
+            "reference_name": todo.name,
+            "status": "running"
+        }).insert(ignore_permissions=True, ignore_links=True)
+
+        from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import replay
+        with self.assertRaises(frappe.exceptions.ValidationError):
+            replay(execution.name)
+
