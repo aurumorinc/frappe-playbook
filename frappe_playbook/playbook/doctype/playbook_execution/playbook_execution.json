@@ -34,7 +34,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "queued\nrunning\nsuccess\nerror\nwaiting\ncanceled"
+   "options": "queued\nrunning\nsuccess\nerror\nwaiting\ncanceled\nfailed"
   },
   {
    "fieldname": "reference_doctype",

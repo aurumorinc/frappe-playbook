@@ -17,15 +17,17 @@ frappe.ui.form.on("Playbook Execution", {
             });
         });
         
-        frm.add_custom_button(__("Replay"), () => {
-            frappe.call({
-                method: "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.replay",
-                args: { execution_name: frm.doc.name },
-                callback: function(r) {
-                    frm.reload_doc();
-                    frappe.show_alert({message: __("Execution Replayed"), indicator: "green"});
-                }
+        if (["success", "failed", "error", "canceled"].includes(frm.doc.status)) {
+            frm.add_custom_button(__("Replay"), () => {
+                frappe.call({
+                    method: "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.replay",
+                    args: { execution_name: frm.doc.name },
+                    callback: function(r) {
+                        frm.reload_doc();
+                        frappe.show_alert({message: __("Execution Replayed"), indicator: "green"});
+                    }
+                });
             });
-        });
+        }
     }
 });

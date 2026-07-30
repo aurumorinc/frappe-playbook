@@ -15,10 +15,10 @@ class PlaybookExecution(Document):
                 "queued": ["running", "waiting", "failed", "canceled"],
                 "running": ["waiting", "success", "error", "canceled"],
                 "waiting": ["running", "success", "error", "canceled"],
-                "success": [],
-                "error": [],
-                "failed": [],
-                "canceled": []
+                "success": ["queued"],
+                "error": ["queued"],
+                "failed": ["queued"],
+                "canceled": ["queued"],
             }
             if self.status != old_doc.status and self.status not in valid_transitions.get(old_doc.status, []):
                 frappe.throw(f"Invalid status transition from {old_doc.status} to {self.status}")
@@ -122,5 +122,11 @@ def get_debug_url(execution_name):
 
 @frappe.whitelist()
 def replay(execution_name):
-    pass
+    doc = frappe.get_doc("Playbook Execution", execution_name)
+    if doc.status not in ["success", "failed", "error", "canceled"]:
+        frappe.throw(f"Cannot replay execution in '{doc.status}' status. Replay is only allowed when execution is finished.")
+
+    doc.status = "queued"
+    doc.save(ignore_permissions=True)
+    enqueue_trigger_execution(doc.name)
 
