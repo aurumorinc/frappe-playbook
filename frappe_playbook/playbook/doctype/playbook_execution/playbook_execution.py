@@ -85,13 +85,15 @@ def enqueue_trigger_execution(execution_name):
     else:
         doc = frappe.get_doc("Playbook Execution", execution_name)
 
-    provider = frappe.db.get_value("Playbook", doc.playbook, "provider")
-    if provider == "n8n":
-        enqueue(
-            "frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.trigger_execution",
-            execution_name=doc.name,
-            queue="high"
-        )
+    enqueue(
+        "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
+        execution_name=doc.name,
+        queue="high"
+    )
+
+@frappe.whitelist()
+def trigger_execution(execution_name):
+    pass
 
 def queue_resume_execution(execution_doc, response_body):
     if isinstance(execution_doc, str):
