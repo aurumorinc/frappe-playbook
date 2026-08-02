@@ -33,7 +33,7 @@ class PlaybookExecution(Document):
         if self.status in ["canceled", "success", "error", "failed"]:
             return False
         
-        frappe.cancel(self.name)
+        frappe.bulk_cancel([["arguments", "like", f"%{self.name}%"]])
         
         self.status = "canceled"
         self.save(ignore_permissions=True)
@@ -44,6 +44,9 @@ class PlaybookExecution(Document):
     def delete(self):
         if self.status in ["running", "waiting", "queued"]:
             self.cancel()
+
+        frappe.bulk_delete([["arguments", "like", f"%{self.name}%"]])
+
         super().delete()
 
 def enqueue_trigger_execution(execution_name):
