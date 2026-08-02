@@ -69,11 +69,12 @@ class Playbook(Document):
                 frappe.log_error(f"Error cascade deleting playbook event {ev.name} from playbook {self.name}: {str(e)}", "Playbook Cascade Delete Event Error")
 
         # Fallback/Guard: Delete any remaining executions for this playbook
-        from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import delete_bulk
-        try:
-            delete_bulk({"playbook": self.name})
-        except Exception as e:
-            frappe.log_error(f"Error fallback cascade deleting executions for playbook {self.name}: {str(e)}", "Playbook Cascade Delete Execution Fallback Error")
+        executions = frappe.get_all("Playbook Execution", filters={"playbook": self.name}, fields=["name"])
+        for ex in executions:
+            try:
+                frappe.delete_doc("Playbook Execution", ex.name, ignore_permissions=True, force=True)
+            except Exception as e:
+                frappe.log_error(f"Error fallback cascade deleting execution {ex.name} for playbook {self.name}: {str(e)}", "Playbook Cascade Delete Execution Fallback Error")
 
 def create_playbook_event(doc, method):
     if frappe.flags.in_import or frappe.flags.in_patch or frappe.flags.in_install:

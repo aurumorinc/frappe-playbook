@@ -46,39 +46,6 @@ class PlaybookExecution(Document):
             self.cancel()
         super().delete()
 
-def cancel_bulk(frappe_filter=None):
-    if frappe_filter is None:
-        raise ValueError("Filter must be provided for cancel_bulk")
-    
-    if isinstance(frappe_filter, dict) and "status" not in frappe_filter:
-        frappe_filter["status"] = ["in", ["queued", "running", "waiting"]]
-        
-    executions = frappe.get_all("Playbook Execution", filters=frappe_filter, fields=["name"])
-    for ex in executions:
-        try:
-            doc = frappe.get_doc("Playbook Execution", ex.name)
-            doc.cancel()
-        except Exception as e:
-            frappe.log_error(f"Error bulk-cancelling execution {ex.name}: {str(e)}", "Playbook Execution Bulk Cancel Error")
-
-def delete_bulk(frappe_filter=None):
-    if frappe_filter is None:
-        raise ValueError("Filter must be provided for delete_bulk")
-        
-    executions = frappe.get_all("Playbook Execution", filters=frappe_filter, fields=["name"])
-    count = 0
-    for ex in executions:
-        try:
-            doc = frappe.get_doc("Playbook Execution", ex.name)
-            doc.delete()
-            count += 1
-            if count % 50 == 0 and not frappe.flags.in_test:
-                frappe.db.commit()
-        except Exception as e:
-            frappe.log_error(f"Error bulk-deleting execution {ex.name}: {str(e)}", "Playbook Execution Bulk Delete Error")
-    if count > 0 and not frappe.flags.in_test:
-        frappe.db.commit()
-
 def enqueue_trigger_execution(execution_name):
     if isinstance(execution_name, Document):
         doc = execution_name
