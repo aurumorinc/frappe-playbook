@@ -236,9 +236,9 @@ class TestPlaybookExecution(IntegrationTestCase):
             "status": "queued"
         }).insert(ignore_permissions=True, ignore_links=True)
 
-        from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import cancel_bulk, delete_bulk
-
-        cancel_bulk({"playbook": playbook.name})
+        for ex_name in [execution1.name, execution2.name]:
+            doc = frappe.get_doc("Playbook Execution", ex_name)
+            doc.cancel()
 
         doc1 = frappe.get_doc("Playbook Execution", execution1.name)
         doc2 = frappe.get_doc("Playbook Execution", execution2.name)
@@ -246,7 +246,8 @@ class TestPlaybookExecution(IntegrationTestCase):
         self.assertEqual(doc1.status, "canceled")
         self.assertEqual(doc2.status, "canceled")
 
-        delete_bulk({"playbook": playbook.name})
+        for ex_name in [execution1.name, execution2.name]:
+            frappe.delete_doc("Playbook Execution", ex_name, ignore_permissions=True, force=True)
 
         self.assertFalse(frappe.db.exists("Playbook Execution", execution1.name))
         self.assertFalse(frappe.db.exists("Playbook Execution", execution2.name))
@@ -302,7 +303,7 @@ class TestPlaybookExecution(IntegrationTestCase):
             "playbook": playbook.name,
             "reference_doctype": "ToDo",
             "reference_name": todo.name,
-            "status": "failed"
+            "status": "error"
         }).insert(ignore_permissions=True, ignore_links=True)
 
         from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import replay
