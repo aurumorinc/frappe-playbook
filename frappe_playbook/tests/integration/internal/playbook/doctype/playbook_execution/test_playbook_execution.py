@@ -341,3 +341,55 @@ class TestPlaybookExecution(IntegrationTestCase):
         with self.assertRaises(frappe.exceptions.ValidationError):
             replay(execution.name)
 
+    def test_cascade_fs_job_cancel_and_delete(self):
+        import json
+
+        playbook = frappe.get_doc({
+            "doctype": "Playbook",
+            "playbook_name": f"Test Cascade FSJob {frappe.generate_hash()}",
+            "document_type": "ToDo",
+            "doc_event": "after_insert",
+            "status": "Enabled",
+            "enabled": 1
+        }).insert(ignore_links=True)
+
+        todo = frappe.get_doc({"doctype": "ToDo", "description": "Test Cascade FSJob"}).insert()
+
+        execution = frappe.get_doc({
+            "doctype": "Playbook Execution",
+            "playbook": playbook.name,
+            "reference_doctype": "ToDo",
+            "reference_name": todo.name,
+            "status": "running"
+        }).insert(ignore_permissions=True, ignore_links=True)
+
+        job_type = frappe.db.get_value("Controller Job Type", {"method": "dummy_method"}, "name")
+        if not job_type:
+            job_type = frappe.get_doc({
+                "doctype": "Controller Job Type",
+                "method": "dummy_method",
+                "create_log": 1
+            }).insert(ignore_permissions=True).name
+
+        fs_job = frappe.get_doc({
+            "doctype": "FS Job",
+            "job_type": job_type,
+            "job_name": "dummy_method",
+            "queue": "high",
+            "status": "queued",
+            "arguments": json.dumps({"execution_name": execution.name})
+        }).insert(ignore_permissions=True)
+
+        # Test cancel cascades to FS Job
+        execution.cancel()
+        self.assertEqual(execution.status, "canceled")
+
+        fs_job.reload()
+        self.assertEqual(fs_job.status, "canceled")
+
+        # Test delete cascades to FS Job
+        execution.delete()
+        self.assertFalse(frappe.db.exists("Playbook Execution", execution.name))
+        self.assertFalse(frappe.db.exists("FS Job", fs_job.name))
+
+
