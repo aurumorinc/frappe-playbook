@@ -23,9 +23,6 @@ class PlaybookExecution(Document):
             if self.status != old_doc.status and self.status not in valid_transitions.get(old_doc.status, []):
                 frappe.throw(f"Invalid status transition from {old_doc.status} to {self.status}")
 
-    def after_insert(self):
-        enqueue_trigger_execution(self.name)
-
     def on_update(self):
         pass
 
@@ -48,18 +45,6 @@ class PlaybookExecution(Document):
         frappe.bulk_delete([["arguments", "like", f"%{self.name}%"]])
 
         super().delete()
-
-def enqueue_trigger_execution(execution_name):
-    if isinstance(execution_name, Document):
-        doc = execution_name
-    else:
-        doc = frappe.get_doc("Playbook Execution", execution_name)
-
-    enqueue(
-        "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
-        execution_name=doc.name,
-        queue="high"
-    )
 
 @frappe.whitelist()
 def trigger_execution(execution_name):
@@ -98,5 +83,5 @@ def replay(execution_name):
 
     doc.status = "queued"
     doc.save(ignore_permissions=True)
-    enqueue_trigger_execution(doc.name)
+    doc.run_method("after_insert")
 

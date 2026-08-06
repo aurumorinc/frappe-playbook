@@ -1,7 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 from unittest.mock import patch, MagicMock
-from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import enqueue_trigger_execution
 
 class TestPlaybookExecution(IntegrationTestCase):
     @classmethod
@@ -69,7 +68,7 @@ class TestPlaybookExecution(IntegrationTestCase):
             execution.save()
         self.assertIn("Invalid status transition", str(context.exception))
 
-    @patch("frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.enqueue")
+    @patch("frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.enqueue")
     def test_enqueue_trigger_execution_n8n(self, mock_enqueue):
         playbook = frappe.get_doc({
             "doctype": "Playbook",
@@ -91,10 +90,8 @@ class TestPlaybookExecution(IntegrationTestCase):
             "status": "queued"
         }).insert(ignore_permissions=True, ignore_links=True)
 
-        enqueue_trigger_execution(execution.name)
-
         mock_enqueue.assert_called_with(
-            "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
+            "frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.trigger_execution",
             execution_name=execution.name,
             queue="high"
         )
@@ -285,13 +282,14 @@ class TestPlaybookExecution(IntegrationTestCase):
 
         execute()
 
-    @patch("frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.enqueue")
+    @patch("frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.enqueue")
     def test_replay_resets_status_to_queued(self, mock_enqueue):
         playbook = frappe.get_doc({
             "doctype": "Playbook",
             "playbook_name": f"Test Replay PB {frappe.generate_hash()}",
             "document_type": "ToDo",
             "doc_event": "after_insert",
+            "provider": "n8n",
             "status": "Enabled",
             "enabled": 1
         }).insert(ignore_links=True)
@@ -312,7 +310,7 @@ class TestPlaybookExecution(IntegrationTestCase):
         execution.reload()
         self.assertEqual(execution.status, "queued")
         mock_enqueue.assert_called_with(
-            "frappe_playbook.playbook.doctype.playbook_execution.playbook_execution.trigger_execution",
+            "frappe_n8n.n8n.doctype.playbook_execution.playbook_execution.trigger_execution",
             execution_name=execution.name,
             queue="high"
         )
