@@ -1,6 +1,5 @@
 import json
 import frappe
-from frappe_playbook.playbook.doctype.playbook_execution.playbook_execution import enqueue_trigger_execution
 
 def execute():
     queued_executions = frappe.get_all(
@@ -32,7 +31,8 @@ def execute():
     for ex in queued_executions:
         if ex.name not in active_execution_names:
             try:
-                enqueue_trigger_execution(ex.name)
+                doc = frappe.get_doc("Playbook Execution", ex.name)
+                doc.run_method("after_insert")
                 count += 1
                 if count % 50 == 0 and not frappe.flags.in_test:
                     frappe.db.commit()
