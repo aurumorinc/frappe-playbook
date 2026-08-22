@@ -20,6 +20,11 @@
   "filters",
   "cb_condition",
   "condition_examples",
+  "sb_rate_limits",
+  "rate_limit_per_second",
+  "rate_limit_per_minute",
+  "rate_limit_per_hour",
+  "rate_limit_per_day",
   "sb_nodes",
   "nodes",
   "playbook_data"
@@ -112,6 +117,35 @@
    "fieldname": "condition_examples",
    "fieldtype": "HTML",
    "options": "<p><strong>Condition Examples:</strong></p>\n<pre>doc.status==\"Open\"<br>doc.due_date==nowdate()<br>doc.total > 40000\n</pre>"
+  },
+  {
+   "fieldname": "sb_rate_limits",
+   "fieldtype": "Section Break",
+   "label": "Rate Limits"
+  },
+  {
+   "default": "0",
+   "fieldname": "rate_limit_per_second",
+   "fieldtype": "Int",
+   "label": "Rate Limit Per Second"
+  },
+  {
+   "default": "0",
+   "fieldname": "rate_limit_per_minute",
+   "fieldtype": "Int",
+   "label": "Rate Limit Per Minute"
+  },
+  {
+   "default": "0",
+   "fieldname": "rate_limit_per_hour",
+   "fieldtype": "Int",
+   "label": "Rate Limit Per Hour"
+  },
+  {
+   "default": "0",
+   "fieldname": "rate_limit_per_day",
+   "fieldtype": "Int",
+   "label": "Rate Limit Per Day"
   },
   {
    "fieldname": "sb_nodes",
