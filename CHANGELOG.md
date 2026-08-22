@@ -1,5 +1,12 @@
-## Improvements
+## New Features
 
-- **Module Path Migration**: Updated all internal module paths from `frappe_playbook` to `frappe_n8n` across the codebase. Commit refs: [5ae0c3d](https://github.com/aurumorinc/frappe-playbook/commit/5ae0c3d0).
-- **Document Lifecycle Method Invocation**: Replaced direct `enqueue_trigger_execution` function calls with standard document lifecycle method invocations (`after_insert` via `run_method`) to improve encapsulation. Commit refs: [f0e079c](https://github.com/aurumorinc/frappe-playbook/commit/f0e079c3).
-- **Execution Flow Refactoring**: Refactored execution triggers to leverage native Frappe ORM hooks rather than standalone utility calls. Commit refs: [6266481](https://github.com/aurumorinc/frappe-playbook/commit/6266481e).
+- **Playbook Execution and Job Orchestration**: Added core playbook execution logic, job orchestration, and Pydantic validation schemas ([6fdba049](https://github.com/aurumorcom/frappe-playbook/commit/6fdba049)).
+- **Redis-Backed Rate Limiting**: Implemented rate limiting backed by Redis, complete with new configuration fields and comprehensive test coverage ([7f123db3](https://github.com/aurumorcom/frappe-playbook/commit/7f123db3), [cdccd06e](https://github.com/aurumorcom/frappe-playbook/commit/cdccd06e)).
+
+## Infrastructure
+
+- **Release Tooling Migration**: Migrated version management from bumpver to bumpversion using a new `bumpversion.toml` configuration and added a GitHub Actions workflow for automated release tagging ([f01273aa](https://github.com/aurumorcom/frappe-playbook/commit/f01273aa)).
+
+## Docs
+
+- **Execution Routing Architectural Decision Record**: Published an ADR detailing the removal of native execution enqueuing from the Playbook Execution model, delegating execution triggering to provider plugins ([8216c1fb](https://github.com/aurumorcom/frappe-playbook/commit/8216c1fb)).
