@@ -10,6 +10,20 @@ app_license = "mit"
 
 required_apps = ["frappe_controller", "frappe_action"]
 
+controller_events = {
+	"frappe_playbook.jobs.playbook_execution.execute_playbook": {
+		"retries": 3,
+		"timeout": 600,
+	},
+	"frappe_playbook.jobs.playbook_event.create_playbook_executions": {
+		"retries": 3,
+		"timeout": 120,
+	},
+	"frappe_playbook.jobs.playbook.update_all_playbook_rate_limits": {
+		"retries": 3,
+	},
+}
+
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
 # 	{
@@ -88,6 +102,8 @@ required_apps = ["frappe_controller", "frappe_action"]
 # before_install = "frappe_playbook.install.before_install"
 # after_install = "frappe_playbook.install.after_install"
 
+after_migrate = ["frappe_playbook.migrate.after_migrate"]
+
 # Uninstallation
 # ------------
 
@@ -144,9 +160,7 @@ required_apps = ["frappe_controller", "frappe_action"]
 # ---------------
 
 scheduler_events = {
-	"daily": [
-		"frappe_playbook.playbook.doctype.playbook_event.playbook_event.cleanup_old_playbook_events"
-	],
+	"daily": ["frappe_playbook.jobs.playbook_event.cleanup_old_playbook_events"],
 }
 
 # Testing
@@ -240,30 +254,26 @@ scheduler_events = {
 
 
 fixtures = [
-    {"dt": "Custom Field", "filters": [
-        [
-            "name", "in", [
-                "ToDo-playbook_execution",
-                "ToDo-todo_template",
-                "ToDo-callback_url",
-                "ToDo-response_body"
-            ]
-        ]
-    ]}
+	{
+		"dt": "Custom Field",
+		"filters": [
+			[
+				"name",
+				"in",
+				["ToDo-playbook_execution", "ToDo-todo_template", "ToDo-callback_url", "ToDo-response_body"],
+			]
+		],
+	}
 ]
 
 doc_events = {
-    "*": {
-        "after_insert": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-        "on_update": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-        "on_submit": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-        "on_cancel": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-        "on_trash": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-        "on_update_after_submit": "frappe_playbook.playbook.doctype.playbook.playbook.create_playbook_event",
-    },
-    "ToDo": {
-        "on_update": "frappe_playbook.playbook.doctype.todo.todo.on_update"
-    }
+	"*": {
+		"after_insert": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+		"on_update": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+		"on_submit": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+		"on_cancel": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+		"on_trash": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+		"on_update_after_submit": "frappe_playbook.jobs.playbook_event.create_playbook_event",
+	},
+	"ToDo": {"on_update": "frappe_playbook.jobs.todo.handle_todo_update"},
 }
-
-
